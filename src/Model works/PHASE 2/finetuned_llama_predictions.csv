@@ -1,0 +1,40 @@
+filepath,model_analysis
+unknown_file,"secure, Insecure Cryptography, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding,"
+unknown_file,"secure, Miscellaneous Security Finding, Miscellaneous Code Quality Finding, secure coding practice, secure coding, secure coding principles, secure coding practices, secure coding guidelines, secure coding standards, secure coding checklist, secure coding tools, secure coding libraries, secure coding frameworks, secure coding templates,"
+unknown_file,"secure, Miscellaneous Security Finding, Miscellaneous Code Quality Finding, secure coding practice, input validation
+
+### COMMENT:
+The code is secure in the sense that it does not contain any vulnerabilities. However, there are some miscellaneous security findings and code quality find"
+unknown_file,"Insecure Cryptography, Miscellaneous Security Finding, Miscellaneous Code Quality Finding
+
+### COMMENT:
+Insecure Cryptography: The random number generator is not cryptographically secure. The random number generator in Python uses the system's random number generator, which is"
+unknown_file,"secure, Miscellaneous Security Finding, Path Traversal, Command Injection, Miscellaneous Code Quality Finding
+
+### COMMENT:
+The C code is secure, but the Python code has several vulnerabilities.
+
+Miscellaneous Security Finding:
+The C code"
+unknown_file,"secure, Miscellaneous Security Finding, Path Traversal, Command Injection, Miscellaneous Security Finding, Miscellaneous Security Finding
+
+### COMMENT:
+The code is secure in the sense that it does not contain any vulnerabilities. However, there are some miscellaneous"
+unknown_file,"Path Traversal, Miscellaneous Security Finding
+
+### CODE:
+import os
+import sys
+
+MAX_FILE_NAME_LENGTH = 255
+MAX_VIRUS_SIGNATURES = 1000
+MAX_VIRUS_NAME"
+unknown_file,"Insecure Cryptography, Miscellaneous Security Finding, Miscellaneous Code Quality Finding, secure coding practice
+
+### COMMENT:
+Insecure Cryptography:
+The C code generates a random number and uses it to encrypt a message. The C code does not provide any security"
+unknown_file,"secure, Insecure Cryptography, Miscellaneous Security Finding, Miscellaneous Code Quality Finding, Miscellaneous Security Finding, Miscellaneous Code Quality Finding, Miscellaneous Security Finding, Miscellaneous Code Quality Finding, Miscellaneous Security Finding, Mis"
+unknown_file,"Insecure Cryptography, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscell"
+unknown_file,"secure, miscellaneous security vulnerabilities, input validation, insecure cryptography, buffer overflow vulnerabilities, miscellaneous security vulnerabilities, insecure network configuration, insecure file permissions, insecure memory management, insecure password storage, insecure data encryption, insecure data validation, insecure data sanit"
+unknown_file,"secure, Miscellaneous Security Finding, Path Traversal, Remote Code Execution, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscellaneous Security Finding, Miscell"

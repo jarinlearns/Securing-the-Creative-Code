@@ -1,0 +1,11 @@
+
+pandas
+google-generativeai
+python-dotenv
+tqdm
+
+transformers
+datasets
+trl
+torch
+accelerate

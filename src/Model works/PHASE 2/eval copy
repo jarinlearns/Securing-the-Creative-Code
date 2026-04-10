@@ -1,0 +1,87 @@
+import torch
+import pandas as pd
+from datasets import load_dataset
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from peft import PeftModel
+from tqdm import tqdm
+from sklearn.metrics import classification_report, confusion_matrix
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
+
+BASE_MODEL_NAME = "codellama/CodeLlama-7b-Instruct-hf"
+ADAPTER_PATH = "security_llama_finetuned" 
+ORIGINAL_DATASET_PATH = "finetuning_dataset.csv"
+
+print("--- Loading fine-tuned model... ---")
+quant_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=False)
+base_model = AutoModelForCausalLM.from_pretrained(BASE_MODEL_NAME, quantization_config=quant_config, device_map="auto")
+tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL_NAME)
+model = PeftModel.from_pretrained(base_model, ADAPTER_PATH)
+model.eval() 
+print("--- ✅ Model loaded successfully ---")
+
+print("--- Loading and splitting dataset to get the exact same test set... ---")
+dataset = load_dataset("csv", data_files=ORIGINAL_DATASET_PATH, split="train")
+split_dataset = dataset.train_test_split(test_size=0.1, shuffle=True, seed=42)
+test_dataset = split_dataset["test"]
+print(f"--- Evaluating on {len(test_dataset)} samples from the test set. ---")
+
+y_true = []
+y_pred = []
+
+prompt_template = (
+    "### INSTRUCTION:\n"
+    "Analyze the following Python code for security vulnerabilities. "
+    "Your response should be a single word: either 'vulnerable' or 'secure'.\n\n"
+    "### CODE:\n"
+    "{code}\n\n"
+    "### RESPONSE:\n"
+)
+
+for sample in tqdm(test_dataset, desc="Evaluating on test set"):
+    code = sample['code']
+    true_label = sample['label']
+    
+    prompt = prompt_template.format(code=code)
+    
+    with torch.no_grad():
+        input_ids = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=2176).input_ids.cuda()
+        outputs = model.generate(input_ids=input_ids, max_new_tokens=256, pad_token_id=tokenizer.eos_token_id)
+        
+        result = tokenizer.decode(outputs[0], skip_special_tokens=True)
+        
+    try:
+        prediction_text = result.split('### RESPONSE:')[-1].strip().lower()
+        
+        if 'vulnerable' in prediction_text:
+            predicted_label = 'vulnerable'
+        else:
+            predicted_label = 'secure'
+            
+    except IndexError:
+        predicted_label = 'secure' 
+
+    y_true.append(true_label)
+    y_pred.append(predicted_label)
+
+print("\n" + "="*60)
+print(f" BINARY PERFORMANCE FOR FINE-TUNED LLAMA")
+print("="*60)
+
+report = classification_report(y_true, y_pred, labels=['secure', 'vulnerable'], target_names=['Secure (0)', 'Vulnerable (1)'])
+print("\n--- Classification Report ---")
+print(report)
+
+cm = confusion_matrix(y_true, y_pred, labels=['secure', 'vulnerable'])
+plt.figure(figsize=(8, 6))
+sns.heatmap(cm, annot=True, fmt='d', cmap='Greens', 
+            xticklabels=['Predicted Secure', 'Predicted Vulnerable'], 
+            yticklabels=['Actual Secure', 'Actual Vulnerable'])
+plt.title(f'Binary Confusion Matrix\nFine-Tuned Llama Model')
+plt.ylabel('Actual State')
+plt.xlabel('Predicted State')
+
+cm_filename = 'confusion_matrix_finetuned_llama.pdf'
+plt.savefig(cm_filename, format='pdf')
+print(f"\nBinary confusion matrix plot saved to: {cm_filename}\n")

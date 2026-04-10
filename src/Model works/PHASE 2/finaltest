@@ -1,0 +1,90 @@
+import torch
+import pandas as pd
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from peft import PeftModel
+from tqdm import tqdm
+import os
+import csv
+import glob
+import random
+
+
+BASE_MODEL_NAME = "codellama/CodeLlama-7b-Instruct-hf"
+
+ADAPTER_PATH = "security_llama_finetuned" 
+
+NEW_CODEBASE_DIR = "python_code_files"
+
+RESULTS_PATH = "300k_finetuned_llama_new_data_predictions.csv"
+SAMPLE_SIZE = 5000 
+
+
+print("--- Loading fine-tuned model... ---")
+quant_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=False)
+base_model = AutoModelForCausalLM.from_pretrained(BASE_MODEL_NAME, quantization_config=quant_config, device_map="auto")
+tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL_NAME)
+model = PeftModel.from_pretrained(base_model, ADAPTER_PATH)
+model.eval() 
+print("--- ✅ Model loaded successfully ---")
+
+
+print(f"--- Preparing to run inference on {SAMPLE_SIZE} files from '{NEW_CODEBASE_DIR}'... ---")
+if not os.path.isdir(NEW_CODEBASE_DIR):
+    print(f"[FATAL] The specified directory does not exist: '{NEW_CODEBASE_DIR}'")
+    print("Please update the 'NEW_CODEBASE_DIR' variable in the script.")
+else:
+    file_list = glob.glob(os.path.join(NEW_CODEBASE_DIR, '**/*.py'), recursive=True)
+    if len(file_list) < SAMPLE_SIZE:
+        print(f"[WARNING] Found only {len(file_list)} files, which is less than the requested sample size of {SAMPLE_SIZE}.")
+        sample_file_list = file_list
+    else:
+        random.shuffle(file_list)
+        sample_file_list = file_list[:SAMPLE_SIZE]
+    
+    print(f"--- Running on {len(sample_file_list)} files. ---")
+
+    
+    prompt_template = (
+        "### INSTRUCTION:\n"
+        "Analyze the following Python code for security vulnerabilities. "
+        "If the code is secure, respond with the single word 'secure'. "
+        "If vulnerabilities are present, respond with a comma-separated list of "
+        "all vulnerability categories you have identified.\n\n"
+        "### CODE:\n"
+        "{code}\n\n"
+        "### RESPONSE:\n"
+    )
+
+    with open(RESULTS_PATH, 'w', newline='', encoding='utf-8') as f:
+        writer = csv.writer(f)
+        writer.writerow(['filepath', 'model_analysis'])
+
+        for filepath in tqdm(sample_file_list, desc="Analyzing new files"):
+            try:
+                with open(filepath, 'r', encoding='utf-8', errors='ignore') as code_file:
+                    content = code_file.read()
+                
+                if not content.strip():
+                    continue
+
+                prompt = prompt_template.format(code=content)
+                
+                with torch.no_grad():
+                    input_ids = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=2304).input_ids.cuda()
+                    outputs = model.generate(input_ids=input_ids, max_new_tokens=64, pad_token_id=tokenizer.eos_token_id)
+                    result = tokenizer.decode(outputs[0], skip_special_tokens=True)
+                    
+                analysis = result.split('### RESPONSE:')[-1].strip()
+
+                relative_path = os.path.basename(filepath)
+                writer.writerow([relative_path, analysis])
+
+            except Exception as e:
+                print(f"Failed to process {filepath}. Error: {e}")
+                continue
+
+    print("\n--------------------------------------------------")
+    print("          INFERENCE ON NEW DATA COMPLETE          ")
+    print("--------------------------------------------------")
+    print(f"Model predictions saved to: {RESULTS_PATH}")
+    print("--------------------------------------------------")

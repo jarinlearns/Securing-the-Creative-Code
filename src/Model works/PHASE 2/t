@@ -1,0 +1,75 @@
+import pandas as pd
+from datasets import load_dataset
+from transformers import AutoTokenizer
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
+
+
+DATASET_PATH = "finetuning_multilabel_prompts.jsonl"
+BASE_MODEL_NAME = "codellama/CodeLlama-7b-Instruct-hf"
+PLOT_OUTPUT_PATH = "token_length_distribution.pdf"
+
+def analyze_token_distribution():
+    """
+    Analyzes and visualizes the token length distribution of the fine-tuning dataset.
+    """
+    
+    print(f"--> Loading tokenizer for '{BASE_MODEL_NAME}'...")
+    tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL_NAME)
+    
+    print(f"--> Loading dataset from '{DATASET_PATH}'...")
+    dataset = load_dataset("json", data_files=DATASET_PATH, split="train")
+
+    
+    print("--> Tokenizing dataset and calculating token counts for each prompt...")
+    
+    def get_token_count(example):
+        return {"token_count": len(tokenizer(example["text"]).input_ids)}
+
+    dataset_with_counts = dataset.map(get_token_count, num_proc=os.cpu_count())
+
+    
+    print("\n" + "="*50)
+    print("      TOKEN LENGTH DISTRIBUTION STATISTICS      ")
+    print("="*50)
+    
+    
+    token_counts_df = dataset_with_counts.to_pandas()
+    
+    stats = token_counts_df['token_count'].describe(percentiles=[.5, .75, .90, .95, .98, .99, .999])
+    print(stats.to_markdown())
+    print("="*50)
+
+    
+    print("\n--> Generating and saving distribution plot...")
+    plt.figure(figsize=(12, 6))
+    sns.histplot(data=token_counts_df, x='token_count', bins=100, kde=True)
+    plt.title('Distribution of Prompt Token Lengths', fontsize=16)
+    plt.xlabel('Number of Tokens', fontsize=12)
+    plt.ylabel('Number of Prompts', fontsize=12)
+    
+    p95 = stats.loc['95%']
+    p99 = stats.loc['99%']
+    plt.axvline(p95, color='orange', linestyle='--', label=f'95th Percentile: {p95:.0f}')
+    plt.axvline(p99, color='red', linestyle='--', label=f'99th Percentile: {p99:.0f}')
+    
+    plt.legend()
+    plt.grid(axis='y', linestyle='--', alpha=0.7)
+    
+    plt.savefig(PLOT_OUTPUT_PATH, format='pdf')
+    print(f"--> Plot saved to '{PLOT_OUTPUT_PATH}'")
+    print("="*50)
+
+    
+    optimal_length = int(np.ceil(stats.loc['99%'] / 64)) * 64
+    print("\nRECOMMENDATION:")
+    print(f"The 99th percentile is at {p99:.0f} tokens.")
+    print(f"A 'max_seq_length' of {optimal_length} would cover 99% of your data efficiently.")
+    print("You can adjust this value in your '02_train_model.py' script.")
+
+
+if __name__ == "__main__":
+    
+    import os
+    analyze_token_distribution()

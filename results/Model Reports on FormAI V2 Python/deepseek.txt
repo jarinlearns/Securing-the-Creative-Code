@@ -1,0 +1,17 @@
+| vulnerability_category           |   count |
+|:---------------------------------|--------:|
+| Code Quality & Style             |    9459 |
+| Miscellaneous Security Finding   |    1630 |
+| SQL Injection                    |     908 |
+| Insecure Randomness              |     615 |
+| Insecure Cryptography            |     557 |
+| Buffer Overflow                  |     499 |
+| Denial of Service                |     339 |
+| Command Injection                |     269 |
+| Insecure Network Configuration   |     226 |
+| Insecure Direct Object Reference |     132 |
+| Path Traversal                   |      77 |
+| Cross-Site Scripting (XSS)       |      57 |
+| Integer Overflow                 |      52 |
+| No Vulnerability Found           |      50 |
+| Insecure File Permissions        |       2 |

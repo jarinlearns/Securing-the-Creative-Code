@@ -1,0 +1,70 @@
+import torch
+import pandas as pd
+from datasets import load_dataset
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from peft import PeftModel
+from tqdm import tqdm
+import os
+import csv
+
+BASE_MODEL_NAME = "codellama/CodeLlama-7b-Instruct-hf"
+ADAPTER_PATH = "security_llama_finetuned" 
+ORIGINAL_DATASET_PATH = "finetuning_multilabel_dataset.csv"
+RESULTS_PATH = "finetuned_llama_predictions.csv"
+
+print("--- Loading fine-tuned model... ---")
+quant_config = BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.float16, bnb_4bit_use_double_quant=False)
+base_model = AutoModelForCausalLM.from_pretrained(BASE_MODEL_NAME, quantization_config=quant_config, device_map="auto")
+tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL_NAME)
+model = PeftModel.from_pretrained(base_model, ADAPTER_PATH)
+model.eval()
+print("--- ✅ Model loaded successfully ---")
+
+print("--- Loading and splitting dataset to get the exact same test set... ---")
+dataset = load_dataset("csv", data_files=ORIGINAL_DATASET_PATH, split="train")
+split_dataset = dataset.train_test_split(test_size=0.1, shuffle=True, seed=42)
+test_dataset = split_dataset["test"]
+print(f"--- Generating predictions for {len(test_dataset)} samples from the test set. ---")
+
+prompt_template = (
+    "### INSTRUCTION:\n"
+    "Analyze the following Python code for security vulnerabilities. "
+    "If the code is secure, respond with the single word 'secure'. "
+    "If vulnerabilities are present, respond with a comma-separated list of "
+    "all vulnerability categories you have identified.\n\n"
+    "### CODE:\n"
+    "{code}\n\n"
+    "### RESPONSE:\n"
+)
+
+with open(RESULTS_PATH, 'w', newline='', encoding='utf-8') as f:
+    writer = csv.writer(f)
+    writer.writerow(['filepath', 'model_analysis'])
+
+    for sample in tqdm(test_dataset, desc="Generating predictions"):
+        filepath = sample.get('file_path', 'unknown_file')
+        code = sample['code']
+        
+        prompt = prompt_template.format(code=code)
+        
+        with torch.no_grad():
+            input_ids = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=2172).input_ids.cuda()
+           
+            outputs = model.generate(input_ids=input_ids, max_new_tokens=64, pad_token_id=tokenizer.eos_token_id)
+            
+            result = tokenizer.decode(outputs[0], skip_special_tokens=True)
+            
+       
+        try:
+            analysis = result.split('### RESPONSE:')[-1].strip()
+        except IndexError:
+            analysis = "Error: Model did not generate a valid response."
+
+        writer.writerow([filepath, analysis])
+
+print("\n--------------------------------------------------")
+print("          INFERENCE COMPLETE SUCCESSFULLY         ")
+print("--------------------------------------------------")
+print(f"Model predictions saved to: {RESULTS_PATH}")
+print("You can now clean and evaluate this file like your other model outputs.")
+print("--------------------------------------------------")
